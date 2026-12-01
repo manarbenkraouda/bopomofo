@@ -1115,9 +1115,7 @@ def remediation(st: dict, limit: int = 2) -> list[dict]:
             out.append({**base, "type": t, "params": {"rules": rules, "mode": rp["mode"]}, "target": 10})
         elif t == "numbers" and bands:
             out.append({**base, "type": t, "params": {"mode": rp["mode"], "bands": bands, "nums": []}, "target": 10})
-        elif t == "characters" and chars:
-            out.append({**base, "type": t, "params": {"chars": chars}, "target": max(8, 2 * len(chars))})
-        elif t in ("tocfl_read", "tocfl_write") and chars:
+        elif t in ("characters", "tocfl_read", "tocfl_write") and chars:
             out.append({**base, "type": t, "params": {"chars": chars}, "target": max(8, 2 * len(chars))})
         elif t in ("read_symbols", "recognize_symbols", "write_symbols") and syms:
             out.append({**base, "type": t, "params": {"syms": syms}, "target": max(6, 2 * len(syms))})

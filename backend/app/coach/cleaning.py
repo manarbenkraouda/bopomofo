@@ -183,7 +183,7 @@ def clean_milestone(m: dict) -> dict | None:
         # Empty: every character of the kind. Characters above the learner's TOCFL level are removed.
         if m["area"] != "tocfl" or not tocfl.chosen():
             return None
-        asked = [c for c in dict.fromkeys(str(x).strip() for x in (m.get("expected") or []))]
+        asked = list(dict.fromkeys(str(x).strip() for x in (m.get("expected") or [])))
         exp = [c for c in asked if tocfl.allowed(c)][:12]
         if asked and not exp:
             return None
