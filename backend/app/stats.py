@@ -17,14 +17,14 @@ from collections import Counter, defaultdict
 from datetime import date, timedelta
 from urllib.parse import quote
 
-from . import characters, db, deep_check, levels, numbers, typed_fix
+from . import characters, db, deep_check, levels, numbers, tocfl, typed_fix
 from .attempts import FIRST_TRY_ATTEMPTS, first_try
 from .zhuyin import RULES, tested_rule, zhuyin_of
 
 HALF_LIFE = 14.0
 PRIOR = 4.0  # weight of the skill average in the weak score, in answers
 SESSION_GAP = 15 * 60  # a pause longer than this starts a new session
-AREAS = ["reading", "recognize", "listening", "dictation", "writing", "speaking", "numbers", "characters"]
+AREAS = ["reading", "recognize", "listening", "dictation", "writing", "speaking", "numbers", "characters", "tocfl"]
 VERB = {
     "reading": "said",
     "recognize": "typed",
@@ -34,6 +34,7 @@ VERB = {
     "writing": "wrote",
     "numbers": "gave",
     "characters": "picked",
+    "tocfl": "picked",
 }
 
 
@@ -264,6 +265,9 @@ def _href(area: str, kind: str, expected: str, also: list | None = None) -> str 
     vals = [expected] + [a for a in (also or []) if a and a not in ("∅", "?", expected)]
     if kind == "char":
         return "/characters?chars=" + quote(",".join(vals[:6]))
+    if kind in ("char_read", "char_write"):
+        mode = "read" if kind == "char_read" else "write"
+        return f"/tocfl?mode={mode}&chars=" + quote(",".join(v for v in vals[:6] if v in tocfl.chars()))
     if kind == "sandhi":
         if expected not in RULES:
             return None
@@ -481,6 +485,74 @@ def char_stats(days: int | None = None) -> dict:
             for (e, a), n in mix.most_common(12)
         ],
         "never": [t for t in deck if t not in per],
+    }
+
+
+def tocfl_stats(days: int | None = None) -> dict:
+    """TOCFL characters (beta), first tries only, per mode (read: character to meaning; write: sound and meaning to
+    character): accuracy and coverage per CEFR level (seen = tested at least once, known = ★★★ in the level path), the
+    weakest characters, and the characters picked instead (same_sound: a homophone, the usual writing error)."""
+    rows = _rows(
+        "SELECT u.kind, u.expected, u.actual, u.ok, u.help FROM practice_units u"
+        " WHERE u.kind IN ('char_read','char_write') AND u.try_n=0 AND u.ok IS NOT NULL AND u.day>=? ORDER BY u.ts",
+        (_since(days),),
+    )
+    info = tocfl.chars()
+    target = tocfl.target()
+    stars = levels.all_stars() if db.current_user() else {}
+    per: dict[tuple, list[int]] = defaultdict(lambda: [0, 0])
+    mix: Counter = Counter()
+    for r in rows:
+        mode = "read" if r["kind"] == "char_read" else "write"
+        g = _good(r)
+        per[(mode, r["expected"])][0] += 1
+        per[(mode, r["expected"])][1] += g
+        if not r["ok"] and r["actual"] not in (None, "", "?", r["expected"]):
+            mix[(mode, r["expected"], r["actual"])] += 1
+
+    def toneless(c: str) -> str:
+        return "".join(ch for ch in (info.get(c) or {}).get("zhuyin", "") if ch not in "ˊˇˋ˙")
+
+    bands = []
+    for band in tocfl.BANDS:
+        in_band = [c for c, x in info.items() if x["band"] == band]
+        row: dict = {"band": band, "chars": len(in_band), "in_target": band in tocfl.bands_up_to(target)}
+        for mode in ("read", "write"):
+            st = stars.get("tocfl/" + mode, {})
+            n = sum(per[(mode, c)][0] for c in in_band if (mode, c) in per)
+            ok = sum(per[(mode, c)][1] for c in in_band if (mode, c) in per)
+            row[mode] = {
+                "n": n,
+                "acc": _pct(ok, n),
+                "seen": sum(1 for c in in_band if (st.get("char:" + c) or {}).get("tests")),
+                "known": sum(1 for c in in_band if (st.get("char:" + c) or {}).get("stars") == 3),
+            }
+        bands.append(row)
+    weak = sorted(
+        (
+            {
+                "mode": mode,
+                "char": c,
+                "band": (info.get(c) or {}).get("band"),
+                "english": (info.get(c) or {}).get("english") or (info.get(c) or {}).get("word_english"),
+                "n": v[0],
+                "ok": v[1],
+                "acc": _pct(v[1], v[0]),
+            }
+            for (mode, c), v in per.items()
+            if v[1] < v[0]
+        ),
+        key=lambda x: (x["acc"] or 0, -x["n"]),
+    )
+    return {
+        "target": target,
+        "chosen": tocfl.chosen(),
+        "bands": bands,
+        "weak": weak[:40],
+        "mixups": [
+            {"mode": m, "expected": e, "picked": a, "same_sound": toneless(e) == toneless(a), "n": n}
+            for (m, e, a), n in mix.most_common(15)
+        ],
     }
 
 
@@ -766,6 +838,7 @@ def compute(days: int | None = 30, area: str | None = None) -> dict:
         "rules": rule_stats(days),
         "numbers": number_stats(days),
         "characters": char_stats(days),
+        "tocfl": tocfl_stats(days),
         "mic_pairs": typed_fix.mic_pairs(),
         "deep_check": deep_check.summary(),
         "recent": recent(area=area),
@@ -1069,6 +1142,25 @@ def challenges(today: date | None = None, op: dict | None = None) -> list[dict]:
                 "href": _href("characters", "char", words[0], words[1:]),
             }
         )
+    # TOCFL characters: the characters most often read or written wrong, per mode. Only characters of the learner's
+    # TOCFL level and below (a lower target in Settings leaves the higher ones out).
+    for kind, verb in (("char_read", "Read"), ("char_write", "Write")):
+        w = [i for i in weakest("tocfl", kind, 8, 2) if tocfl.allowed(i["expected"])][:4]
+        if w:
+            chars = [i["expected"] for i in w]
+            n = sum(i["n"] for i in w)
+            ok = sum(i["ok"] for i in w)
+            out.append(
+                {
+                    "id": "tocfl-" + kind,
+                    "area": "tocfl",
+                    "title": f"{verb} {' '.join(chars)}: 8 right",
+                    "why": f"TOCFL characters: {round(100 * ok / n)}% right on {n} questions.",
+                    "target": 8,
+                    "progress": count("tocfl", kind, set(chars), True),
+                    "href": _href("tocfl", kind, chars[0], chars[1:]),
+                }
+            )
     # Tones first (the main goal of the app), then the others in a daily order.
     rnd = random.Random(t)
     rnd.shuffle(out)
@@ -1150,6 +1242,19 @@ def challenges(today: date | None = None, op: dict | None = None) -> list[dict]:
             "href": "/characters",
         },
     ]
+    # The TOCFL warm-up is for learners who picked a TOCFL level in Settings.
+    if tocfl.chosen():
+        fill.append(
+            {
+                "id": "warm-tocfl",
+                "area": "tocfl",
+                "title": f"Read 15 TOCFL {tocfl.target()} characters",
+                "why": "The characters of your TOCFL level, a few each day.",
+                "target": 15,
+                "progress": sum(1 for e in now_ev if e["area"] == "tocfl"),
+                "href": "/tocfl?mode=read",
+            }
+        )
     have = {c["area"] for c in out}
     for f in fill:
         if len(out) >= 4:

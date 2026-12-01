@@ -5,7 +5,7 @@ The profile gets the onboarding answers as text, so the sentence writer (llm.py)
 
 from __future__ import annotations
 
-from . import db, levels
+from . import db, levels, tocfl
 from .config import DEFAULT_TIMEZONE
 
 # Onboarding answer → the sentence of the profile.
@@ -91,6 +91,8 @@ def state() -> dict:
         "reasons": s.get("reasons") or [],
         "placement": (s.get("placement") or {}).get("status") or "none",
         "open_level": levels.manual_level(),
+        "tocfl_level": tocfl.target(),
+        "tocfl_level_set": tocfl.chosen(),
         "review": clean_review(s.get("review")),
         "sentence_level": LEVEL_TEXT[level][1] if level in LEVEL_TEXT else "beginner",
         "name": db.get_profile().get("name", ""),

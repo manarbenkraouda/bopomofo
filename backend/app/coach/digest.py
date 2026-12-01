@@ -46,7 +46,7 @@ def digest(lv: dict | None = None) -> dict:
     # One row per practice mode, with what it measures: a tone quiz says nothing about knowing the symbols.
     modes = []
     for key in sorted(
-        {(e["area"], e["mode"] if e["area"] in ("listening", "numbers") else None) for e in events}, key=str
+        {(e["area"], e["mode"] if e["area"] in ("listening", "numbers", "tocfl") else None) for e in events}, key=str
     ):
         ev = [e for e in events if e["area"] == key[0] and (key[1] is None or e["mode"] == key[1])]
         week = [e for e in ev if e["day"] >= d7]
@@ -93,7 +93,11 @@ def digest(lv: dict | None = None) -> dict:
     def is_mastered(i):
         return (i["acc"] or 0) >= 92 and i["n"] >= 20
 
-    skills = [i for i in items if i["n"] >= 3 and i["kind"] in ("tone", "initial", "final", "symbol", "sandhi", "char")]
+    skills = [
+        i
+        for i in items
+        if i["n"] >= 3 and i["kind"] in ("tone", "initial", "final", "symbol", "sandhi", "char", "char_read", "char_write")
+    ]
     mastered = [f"{i['area']} {i['kind']} {i['expected']}" for i in skills if is_mastered(i)]
     weak = [row(i) for i in skills if not is_mastered(i)]
 
@@ -180,6 +184,7 @@ def digest(lv: dict | None = None) -> dict:
     story_numbers = story.story_stats(units, events, secs, today)
     num = stats.number_stats(45)
     chars = stats.char_stats(45)
+    toc = stats.tocfl_stats(45)
     rs = rules_status(lv)
     rule_rows = [{k: v for k, v in r.items() if not k.endswith("_href")} for r in stats.rule_stats(45)]
     tone_rules = {
@@ -303,6 +308,7 @@ def digest(lv: dict | None = None) -> dict:
                 "steps_the_app_adds_first": tone_rules["steps_the_app_adds_first"],
             },
             "level": levels.coach_view(lv),
+            "tocfl": {"target_level": toc["target"], "level_chosen": toc["chosen"]},
             "placement": placement.coach_view(),
             "mastered": mastered,
             "detailed_answers": detail["n"],
@@ -342,6 +348,14 @@ def digest(lv: dict | None = None) -> dict:
             "words": chars["words"][:30],
             "picked_instead": chars["mixups"],
             "course_words_never_practiced": chars["never"],
+        },
+        "tocfl": {
+            "target_level": toc["target"],
+            "level_chosen": toc["chosen"],
+            "by_level": toc["levels"],
+            "skills": pick(lambda r: r["unit"] in ("char_read", "char_write")),
+            "weakest": toc["weak"][:30],
+            "picked_instead": toc["mixups"],
         },
         "symbols": {
             "skills": pick(lambda r: r["unit"] == "symbol" or (r["area"] == "writing" and r["unit"] == "tone"), 40),

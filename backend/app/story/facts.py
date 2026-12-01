@@ -21,6 +21,8 @@ MODE_LABEL = {
     "numbers/listen": "numbers by ear",
     "numbers/speak": "saying numbers",
     "characters": "reading characters",
+    "tocfl/read": "reading TOCFL characters",
+    "tocfl/write": "writing TOCFL characters by sound",
 }
 
 

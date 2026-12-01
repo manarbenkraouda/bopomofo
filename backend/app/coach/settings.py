@@ -25,6 +25,8 @@ TYPES = {
     "tone_rules": "listening",
     "numbers": "numbers",
     "characters": "characters",
+    "tocfl_read": "tocfl",
+    "tocfl_write": "tocfl",
 }
 DECK_TYPES = {"listen_tones", "listen_sounds", "speak_sounds", "write_syllables"}
 DEFAULT_TARGET = {
@@ -38,6 +40,8 @@ DEFAULT_TARGET = {
     "tone_rules": 12,
     "numbers": 12,
     "characters": 12,
+    "tocfl_read": 15,
+    "tocfl_write": 15,
 }
 SYMBOL_TYPES = {"read_symbols", "recognize_symbols", "write_symbols"}  # one symbol per answer, focus = single symbols
 SYLLABLES_FILE = ROOT.parent / "frontend" / "public" / "data" / "syllables.json"
@@ -80,12 +84,24 @@ MEASURES = {
         " no Bopomofo needed",
         False,
     ),
+    "tocfl/read": (
+        "TOCFL characters (beta): see one traditional character from the TBCL list of the learner's TOCFL level and below,"
+        " and pick its English meaning among 4 (characters with no meaning alone are shown in a word); measures reading"
+        " characters for meaning; no Bopomofo needed",
+        False,
+    ),
+    "tocfl/write": (
+        "TOCFL characters (beta): see the meaning, the Bopomofo, and the word of a character, and pick the character among"
+        " 4 that sound the same or close, as on a Bopomofo keyboard (the TOCFL writing test is typed); measures writing the"
+        " right character for a sound; needs the alphabet",
+        True,
+    ),
 }
 # The alphabet comes first: below this many known symbols, every plan starts with the next symbols to learn,
 # and drills that show Bopomofo wait. This is a rule of the app, not a model decision.
 ALPHABET_GATE = 30
 RULES_GATE = True  # the tone rules (3-3, 不, 一) must be known before sentence steps
-NEEDS_ALPHABET = {"listen_sounds", "write_syllables"}
+NEEDS_ALPHABET = {"listen_sounds", "write_syllables", "tocfl_write"}
 ALPHABET_STEPS = {"read_symbols", "recognize_symbols", "write_symbols"}
 # Coach notes the learner sees: checkpoint notes and the learner line of a debrief. The rest ("debrief", "skip") is for the next plan.
 VISIBLE_NOTES = "(kind LIKE 'checkpoint:%' OR kind='debrief:learner')"

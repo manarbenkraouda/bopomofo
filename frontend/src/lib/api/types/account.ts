@@ -24,6 +24,9 @@ export type Me = {
   placement: "none" | "due" | "done";
   /** Exercises are open up to this level, chosen in Settings. 1 follows the progress only. */
   open_level: number;
+  /** The TOCFL level the learner aims at (A1 until one is picked in Settings), and whether one was picked. */
+  tocfl_level?: string;
+  tocfl_level_set?: boolean;
   /** The learner's settings for the card order (lib/reviewSettings.ts). */
   review?: SavedReview;
 };

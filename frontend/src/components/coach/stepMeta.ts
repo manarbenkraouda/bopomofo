@@ -12,6 +12,8 @@ export const STEP_ICON: Record<string, string> = {
   tone_rules: "變",
   numbers: "數",
   characters: "字",
+  tocfl_read: "考",
+  tocfl_write: "考",
 };
 
 export const STEP_KIND: Record<string, string> = {
@@ -26,6 +28,8 @@ export const STEP_KIND: Record<string, string> = {
   tone_rules: "Tone rules",
   numbers: "Numbers",
   characters: "Characters",
+  tocfl_read: "TOCFL · reading",
+  tocfl_write: "TOCFL · writing",
 };
 
 export const DOMAIN: Record<string, string> = {
@@ -37,6 +41,7 @@ export const DOMAIN: Record<string, string> = {
   tone_rules: "Tone rules",
   numbers: "Numbers",
   characters: "Characters",
+  tocfl: "TOCFL characters",
 };
 
 const RULE_CHIP: Record<string, string> = { "3-3": "3-3 rule", bu: "不 rule", yi: "一 rule" };
@@ -66,6 +71,7 @@ export function focusChips(s: CoachStep): string[] {
     if (p.nums?.length) out.push(p.nums.length + " picked numbers");
   }
   if (s.type === "characters" && p.chars?.length) out.push(p.chars.join(" "));
+  if ((s.type === "tocfl_read" || s.type === "tocfl_write") && p.chars?.length) out.push(p.chars.join(" "));
   return out;
 }
 

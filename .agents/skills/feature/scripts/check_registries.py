@@ -50,6 +50,8 @@ levels_ui = read("lib/levels.tsx")
 route_ex = line_of(levels_ui, "export const ROUTE_EXERCISES")
 ui_exercises = {e for e in re.findall(r'"([a-z]+(?:/[a-z]+)?)"', route_ex.split("=", 1)[-1])}
 api = "\n".join(p.read_text(encoding="utf-8") for p in sorted((FE / "lib/api/types").glob("*.ts")))
+# Prettier writes a long union on several lines ('kind:\n    | "tone"', 'area:\n    "reading" |'): read it as 'kind: "tone"'.
+api = re.sub(r':\s*\|?\s*"', ': "', api)
 coach_ui = read("components/coach/stepMeta.ts")
 focus = read("lib/focus.tsx")
 banner = read("components/shell/StepBanner.tsx")

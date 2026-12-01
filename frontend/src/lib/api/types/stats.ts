@@ -13,7 +13,19 @@ export type Summary = {
 
 /** One part of an answer: what was expected and what the learner actually produced. */
 export type Unit = {
-  kind: "tone" | "initial" | "final" | "symbol" | "syllable" | "stroke" | "order" | "sandhi" | "number" | "char";
+  kind:
+    | "tone"
+    | "initial"
+    | "final"
+    | "symbol"
+    | "syllable"
+    | "stroke"
+    | "order"
+    | "sandhi"
+    | "number"
+    | "char"
+    | "char_read"
+    | "char_write";
   expected: string | number;
   actual?: string | number | null;
   ok?: boolean | null;
@@ -28,7 +40,8 @@ export type Unit = {
 };
 
 export type PracticeEvent = {
-  area: "reading" | "recognize" | "listening" | "dictation" | "writing" | "speaking" | "numbers" | "characters";
+  area:
+    "reading" | "recognize" | "listening" | "dictation" | "writing" | "speaking" | "numbers" | "characters" | "tocfl";
   mode?: string;
   item: string;
   ok: boolean;
@@ -111,6 +124,8 @@ export type Stats = {
   numbers: NumberStats;
   /** Traditional characters read for meaning, first tries only. */
   characters: CharStats;
+  /** TOCFL characters (beta), read for meaning and picked by sound, first tries only. */
+  tocfl?: TocflStats;
   overview: Totals & { prev?: Totals };
   daily: {
     day: string;
@@ -192,4 +207,24 @@ export type CharStats = {
   words: { text: string; english: string | null; n: number; ok: number; acc: number | null }[];
   mixups: { expected: string; picked: string; lookalike: boolean; n: number }[];
   never: string[];
+};
+
+/** Per TOCFL mode: answers and accuracy in the range, and characters seen (tested) and known (★★★) over all time. */
+export type TocflModeStats = { n: number; acc: number | null; seen: number; known: number };
+
+export type TocflStats = {
+  /** The level the learner aims at (A1 until one is picked in Settings), and whether one was picked. */
+  target: string;
+  chosen: boolean;
+  bands: { band: string; chars: number; in_target: boolean; read: TocflModeStats; write: TocflModeStats }[];
+  weak: {
+    mode: "read" | "write";
+    char: string;
+    band: string | null;
+    english: string | null;
+    n: number;
+    ok: number;
+    acc: number | null;
+  }[];
+  mixups: { mode: "read" | "write"; expected: string; picked: string; same_sound: boolean; n: number }[];
 };

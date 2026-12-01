@@ -84,6 +84,8 @@ class SettingsIn(BaseModel):
     open_level: int | None = Field(default=None, ge=1, le=levels.MAX_LEVEL)
     # The card order settings (learner.REVIEW_RANGES). Unknown keys are dropped and values are pulled into range.
     review: dict | None = None
+    # The TOCFL level the learner aims at: the TOCFL exercises use its characters and those of the levels below it.
+    tocfl_level: Literal["A1", "A2", "B1", "B2", "C1", "C2"] | None = None
 
 
 @router.put("/settings")
@@ -99,6 +101,8 @@ def settings_put(body: SettingsIn):
         changes["open_level"] = body.open_level
     if body.review is not None:
         changes["review"] = learner.clean_review(body.review)
+    if body.tocfl_level is not None:
+        changes["tocfl_level"] = body.tocfl_level
     if changes:
         db.save_settings(changes)
     return learner.state()

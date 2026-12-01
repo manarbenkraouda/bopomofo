@@ -14,12 +14,13 @@ import { GRID_COLS, SYMS, trainHref, WEAK_SHOWN } from "./display";
 import { OverviewView } from "./OverviewView";
 import { NumbersView } from "./NumbersView";
 import { CharactersView } from "./CharactersView";
+import { TocflView } from "./TocflView";
 import { SoundsView } from "./SoundsView";
 import { SymbolsView } from "./SymbolsView";
 import { TonesView } from "./TonesView";
 
 // The ids "today" and "history" are kept so the saved tab of older versions still opens.
-type Tab = "today" | "tones" | "sounds" | "symbols" | "numbers" | "characters" | "history";
+type Tab = "today" | "tones" | "sounds" | "symbols" | "numbers" | "characters" | "tocfl" | "history";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "today", label: "Overview" },
@@ -28,6 +29,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "symbols", label: "Symbols" },
   { id: "numbers", label: "Numbers" },
   { id: "characters", label: "Characters" },
+  { id: "tocfl", label: "TOCFL" },
   { id: "history", label: "Activity" },
 ];
 
@@ -234,6 +236,7 @@ export function Stats() {
       {data && tab === "sounds" && data.overview.cards > 0 && <SoundsView data={data} />}
       {data && tab === "numbers" && data.overview.cards > 0 && <NumbersView data={data} />}
       {data && tab === "characters" && data.overview.cards > 0 && <CharactersView data={data} />}
+      {data && tab === "tocfl" && data.overview.cards > 0 && <TocflView data={data} />}
       {data && tab === "symbols" && data.overview.cards > 0 && (
         <SymbolsView
           data={data}

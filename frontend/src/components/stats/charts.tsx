@@ -11,6 +11,7 @@ export const AREA_COLOR: Record<string, string> = {
   speaking: "#3cbc80",
   numbers: "#1fa6a6",
   characters: "#d9607a",
+  tocfl: "#7a8f2e",
 };
 export const AREA_LABEL: Record<string, string> = {
   reading: "Reading",
@@ -21,6 +22,7 @@ export const AREA_LABEL: Record<string, string> = {
   speaking: "Speaking",
   numbers: "Numbers",
   characters: "Characters",
+  tocfl: "TOCFL",
 };
 export const AREA_ORDER = [
   "reading",
@@ -31,6 +33,7 @@ export const AREA_ORDER = [
   "speaking",
   "numbers",
   "characters",
+  "tocfl",
 ];
 
 /** Accuracy color: green from 85 %, amber from 65 %, red below. */

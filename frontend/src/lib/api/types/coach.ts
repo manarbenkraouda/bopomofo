@@ -13,7 +13,9 @@ export type StepType =
   | "write_syllables"
   | "tone_rules"
   | "numbers"
-  | "characters";
+  | "characters"
+  | "tocfl_read"
+  | "tocfl_write";
 
 export type CoachNote = { kind: string; text: string; ts: number };
 

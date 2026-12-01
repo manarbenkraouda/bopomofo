@@ -46,11 +46,12 @@ DOMAINS = {
     "sentences": "recorded sentences: which sentences score low, which syllables fail in them, and which material fits the level",
     "numbers": "numbers from 0 to 99,999,999 by ear (hear a number, pick its digits) and spoken (say a number shown in digits): accuracy per size (0-10, 11-99, 100-999, 1000-9999, 10000+), the kind of error (teens = 14 taken for 40; order = digits swapped; place = wrong 十/百/千/萬; digit = one wrong digit; 4-10 = 四 taken for 十; tone, sound, missed for speaking), the numbers picked instead, and the characters said wrong",
     "characters": "traditional characters read for meaning (see a character or word, pick its English meaning among 4): accuracy per word and per source (deck = the course words, sentence = words of the learner's sentences), the words taken for others (lookalike = a character that differs by one part, like 他/她/它), and the course words never practiced",
+    "tocfl": "TOCFL characters (beta; the TBCL list of the learner's TOCFL level and the levels below it, A1 to C2) in reading (see a character, pick its meaning; char_read) and writing (see the meaning and Bopomofo, pick the character among characters that sound the same; char_write): accuracy and coverage per level and per mode, the characters taken for others (same_sound = a homophone, the usual writing error), and the characters never practiced",
 }
 
 ANALYZE = """Task: analyze one domain of the stats: DOMAIN.
 Find the gaps that block progress most. Use "produced_instead", the expected-to-produced tables, and the contexts to say exactly what goes wrong.
-Each finding: {"id":"short-key","area":"reading|recognize|listening|dictation|writing|speaking|numbers|characters","items":["exact values from the data: tones as strings, Bopomofo, syllables, sentence ids, number sizes, numbers, or Chinese words"],
+Each finding: {"id":"short-key","area":"reading|recognize|listening|dictation|writing|speaking|numbers|characters|tocfl","items":["exact values from the data: tones as strings, Bopomofo, syllables, sentence ids, number sizes, numbers, or Chinese words"],
 "problem":"what goes wrong, with the numbers","context":"when it happens, or empty","severity":1-5,"confidence":1-5,"drill":"the exercise that fixes it, one sentence"}
 Also give "strengths" (facts with numbers: things to stop drilling), "unknown" (things barely or never practiced that matter at this level),
 and "too_advanced" (things to postpone, with the reason).
@@ -104,6 +105,16 @@ Step types (only these; the app measures each one from the answers given inside 
   Traditional characters: see a word and pick its English meaning from 4. "chars" gives the words to repeat (at most 12; course
   words from the characters stats, or words of the learner's sentences; for example a look-alike group like 他 她 它). Empty: any
   word. N right on the first try. Characters need no Bopomofo.
+- tocfl_read: {"chars":["single Chinese characters"],"target":N}
+  TOCFL reading (beta): see one character and pick its English meaning from 4. "chars" gives the characters to repeat (at most
+  12, from the tocfl stats; for example the characters read wrong). Empty: the characters of the learner's TOCFL level and below.
+  N right on the first try. Needs no Bopomofo.
+- tocfl_write: {"chars":["single Chinese characters"],"target":N}
+  TOCFL writing (beta): see the meaning, the Bopomofo, and the word of a character, and pick it among 4 characters that sound
+  the same or close, as on a Bopomofo keyboard. "chars" as for tocfl_read (for example the characters swapped for a homophone).
+  N right on the first try. Needs the alphabet.
+  Plan tocfl_read and tocfl_write only when overview.tocfl.level_chosen is true (the learner picked a TOCFL level in Settings);
+  else the app removes them. Only characters of overview.tocfl.target_level and below are kept.
 Tone 5 (neutral) only exists after another syllable: train it with speak_sounds source "word" or "sentence" or with speak_sentences, never on single syllables.
 For listen_tones, listen_sounds, speak_sounds with source syllable, and write_syllables, a later stage picks the exact syllables from your
 focus and the learner's history: give the focus, not the syllables.
@@ -116,8 +127,8 @@ ALPHABET_RULE = """
 Alphabet rule (overview.alphabet.rule_active is true): the app itself puts the alphabet steps first. New symbols are learned by heavy
 repetition (the app plays each symbol and shows it; the learner repeats it), and tests from memory start only after enough repetitions.
 The steps the app adds are in overview.alphabet.steps_the_app_adds_first: they are part of THIS plan and come before your steps.
-Do not plan read_symbols, recognize_symbols, write_symbols, listen_sounds, or write_syllables. Plan the rest of the session with steps that need no
-Bopomofo and that the level allows (listen_tones, numbers, and characters; speak_sounds and speak_sentences only when overview.level.allowed_step_types lists them).
+Do not plan read_symbols, recognize_symbols, write_symbols, listen_sounds, write_syllables, or tocfl_write. Plan the rest of the session with steps that need no
+Bopomofo and that the level allows (listen_tones, numbers, characters, and tocfl_read; speak_sounds and speak_sentences only when overview.level.allowed_step_types lists them).
 The app writes the first sentence of the diagnosis about the alphabet steps:
 your diagnosis covers your own steps only. Do not repeat the alphabet count, do not say that your steps open the session, and never
 say that the alphabet waits for a later plan."""
@@ -204,8 +215,10 @@ MILESTONES = """Task: set the milestones: 3 to 5 skill goals that take several p
 You get the overview, the top findings, the active milestones with their current values, and a menu of measurable skills with current values.
 - Keep an active milestone that is still useful and not reached: put its id in "keep".
 - A new milestone must be measurable: {"title","why","area","unit","expected","min_acc","window"}. area: reading|recognize|listening|dictation|writing|speaking|numbers|characters.
-  unit: tone|initial|final|symbol|sandhi|score|number|char (score is speaking only: the average score, with expected []; char is area
-  characters only, expected: the Chinese words; sandhi: a tone rule, expected
+  area also tocfl, only when overview.tocfl.level_chosen is true.
+  unit: tone|initial|final|symbol|sandhi|score|number|char|char_read|char_write (score is speaking only: the average score, with expected []; char is area
+  characters only, expected: the Chinese words; char_read and char_write are area tocfl only (reading for meaning, writing by sound),
+  expected: single characters of the learner's TOCFL level and below, or [] for every character; sandhi: a tone rule, expected
   ["3-3"|"bu"|"yi"], area listening for the rule quiz or speaking for every recording; number is area numbers only, expected: number
   sizes ["0-10"|"11-99"|"100-999"|"1000-9999"|"10000+"], or [] for every number, in both modes). It is reached when the last "window"
   first-try answers of that unit reach min_acc percent right (score: the average of the last "window" recordings).

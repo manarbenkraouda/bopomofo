@@ -132,6 +132,16 @@ export const ROUTES: RouteInfo[] = [
       "Traditional characters and words from the course, mixed with words of your own sentences. See a character and pick its meaning with 1-4 (or A S D F). The wrong choices are look-alikes first (你, 妳, 您). After the answer, the app shows the Bopomofo and plays the word. Space plays it again, Enter or N goes on.",
   },
   {
+    href: "/tocfl",
+    label: "TOCFL (beta)",
+    icon: "考",
+    key: "KeyO",
+    area: "practice",
+    desc: "The characters of your TOCFL level, A1 to C2",
+    about:
+      "Beta. The characters that the TOCFL tests, from the official TBCL list, for the level you aim at and every level below it. Pick your level (A1 to C2) in Settings. Read: see a character and pick its meaning with 1-4 (or A S D F); Space shows a hint (the Bopomofo, the sound, and a word), and the card then counts as helped. Write: see the meaning, the Bopomofo, and a word with a blank, and pick the right character among characters that sound the same, as on a Bopomofo keyboard (the TOCFL writing test is typed). [ and ] switch between Read and Write. A wrong pick is shown, and you can try again. Enter or N goes on.",
+  },
+  {
     href: "/symbols",
     label: "Symbols",
     icon: "ㄅ",

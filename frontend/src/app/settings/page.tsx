@@ -1,6 +1,7 @@
 import { Preferences } from "@/components/settings/Preferences";
 import { LevelAccess } from "@/components/settings/LevelAccess";
 import { ReviewSettings } from "@/components/settings/ReviewSettings";
+import { TocflLevel } from "@/components/settings/TocflLevel";
 import { VoicePicker } from "@/components/settings/VoicePicker";
 import { AiEnergyCard } from "@/components/quota/AiQuota";
 import { ProfileLink } from "@/components/profile/ProfileLink";
@@ -16,6 +17,7 @@ export default function Page() {
       </div>
       <Preferences />
       <LevelAccess />
+      <TocflLevel />
       <ReviewSettings />
       <VoicePicker />
     </div>

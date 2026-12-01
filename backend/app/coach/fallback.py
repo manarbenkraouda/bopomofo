@@ -144,6 +144,19 @@ def rules_plan(d: dict) -> dict:
                 "target": 12,
             }
         )
+    # TOCFL characters: the weakest ones of each mode, for a learner who picked a TOCFL level (clean_step checks it).
+    for kind, t, verb in (("char_read", "tocfl_read", "Read "), ("char_write", "tocfl_write", "Write ")):
+        chars = [s["x"] for s in d["_skills"] if s["unit"] == kind and (s["right_pct"] or 0) < 90][:6]
+        if chars and len(steps) < 5:
+            steps.append(
+                {
+                    "type": t,
+                    "chars": chars,
+                    "title": verb + " ".join(chars),
+                    "why": "The TOCFL characters you still get wrong most often.",
+                    "target": 12,
+                }
+            )
     for a, syms in grouped.items():
         steps.append(
             {

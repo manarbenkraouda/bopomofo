@@ -45,6 +45,10 @@ def hit(step: dict, r: dict) -> bool:
     if t == "characters":
         chars = p.get("chars") or []
         return r["kind"] == "char" and r["try_n"] == 0 and (not chars or r["expected"] in chars)
+    if t in ("tocfl_read", "tocfl_write"):
+        chars = p.get("chars") or []
+        kind = "char_read" if t == "tocfl_read" else "char_write"
+        return r["kind"] == kind and r["try_n"] == 0 and (not chars or r["expected"] in chars)
     if t == "tone_rules":
         rules = p.get("rules") or []
         return r["kind"] == "sandhi" and (p.get("learn") or r["try_n"] == 0) and (not rules or r["expected"] in rules)
@@ -101,7 +105,8 @@ def step_progress(step: dict, detail: bool = False) -> dict:
         return out
     rows = store.query(
         "SELECT u.kind, u.expected, u.actual, u.ok, u.help, u.try_n, u.ctx, e.item FROM practice_units u JOIN events e ON e.id = u.event_id"
-        f" WHERE {STEP_SQL} AND u.ok IS NOT NULL AND u.kind IN ('tone','initial','final','symbol','sandhi','number','char') ORDER BY u.id",
+        f" WHERE {STEP_SQL} AND u.ok IS NOT NULL"
+        " AND u.kind IN ('tone','initial','final','symbol','sandhi','number','char','char_read','char_write') ORDER BY u.id",
         (sid,),
     )
     mine = [r for r in rows if hit(step, r)]
@@ -136,7 +141,7 @@ def baseline(step: dict, ts: float) -> dict:
         }
     rows = store.query(
         "SELECT kind, expected, actual, ok, help, try_n, ctx FROM practice_units WHERE area=? AND ts>=? AND ts<? AND ok IS NOT NULL AND try_n=0"
-        " AND kind IN ('tone','initial','final','symbol','sandhi','number','char')",
+        " AND kind IN ('tone','initial','final','symbol','sandhi','number','char','char_read','char_write')",
         (
             "speaking"
             if step["type"] == "tone_rules" and step["params"].get("mode") == "speak"
@@ -175,6 +180,8 @@ def href(step: dict) -> str:
         + (f"&bands={quote(','.join(p['bands']))}" if p.get("bands") else "")
         + (f"&nums={','.join(str(x) for x in p['nums'])}" if p.get("nums") else ""),
         "characters": "/characters?chars=" + quote(",".join(p.get("chars") or [])),
+        "tocfl_read": "/tocfl?mode=read&chars=" + quote(",".join(p.get("chars") or [])),
+        "tocfl_write": "/tocfl?mode=write&chars=" + quote(",".join(p.get("chars") or [])),
     }[t]
     if p.get("deck") and t in DECK_TYPES:
         q += "&items=" + quote(",".join(p["deck"]))
@@ -218,8 +225,9 @@ def milestone_progress(c: dict, lv: dict | None = None) -> dict:
             "SELECT expected, ok, help FROM practice_units WHERE area=? AND kind=? AND try_n=0 AND ok IS NOT NULL ORDER BY id DESC LIMIT 2000",
             (c["area"], c["unit"]),
         )
-        exact = c["unit"] in ("tone", "symbol", "initial", "sandhi", "char")
-        rows = [r for r in rows if _match(r["expected"], c["expected"], exact)][: c["window"]]
+        exact = c["unit"] in ("tone", "symbol", "initial", "sandhi", "char", "char_read", "char_write")
+        # A TOCFL milestone with no characters counts every character of its kind.
+        rows = [r for r in rows if not c["expected"] or _match(r["expected"], c["expected"], exact)][: c["window"]]
         n = len(rows)
         value = round(100 * sum(1 for r in rows if r["ok"] and not r["help"]) / n, 1) if n else None
     return {"n": n, "value": value, "reached": n >= c["window"] and value is not None and value >= c["min_acc"]}
