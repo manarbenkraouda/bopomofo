@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { bandsUpTo, poolOf, readChoices, writeChoices, type TocflChar, type TocflData } from "./tocfl";
+import { bandsUpTo, poolOf, readChoices, typeChoices, type TocflChar, type TocflData } from "./tocfl";
 
 const ch = (char: string, band: TocflChar["band"], over: Partial<TocflChar> = {}): TocflChar => ({
   char,
@@ -11,6 +11,8 @@ const ch = (char: string, band: TocflChar["band"], over: Partial<TocflChar> = {}
   word_zhuyin: null,
   word_english: null,
   sound_alikes: [],
+  strokes: 9,
+  stroke_order: "tw",
   ...over,
 });
 
@@ -31,16 +33,16 @@ describe("TOCFL pool", () => {
     const pool = poolOf(data, "A2");
     const target = { ...pool[0], sound_alikes: ["示", "室", "事", "市"] };
     for (let i = 0; i < 20; i++) {
-      const chars = writeChoices(target, pool).map((c) => c.char);
+      const chars = typeChoices(target, pool).map((c) => c.char);
       expect(chars).toContain("是");
       expect(chars.some((c) => c === "室" || c === "示")).toBe(false);
       expect(readChoices(target, pool).every((c) => c.band === "A1" || c.band === "A2")).toBe(true);
     }
   });
 
-  test("the writing choices start with the sound-alikes", () => {
+  test("the typing choices start with the sound-alikes", () => {
     const pool = poolOf(data, "C2");
     const target = { ...pool[0], sound_alikes: ["事", "市", "試"] };
-    expect(new Set(writeChoices(target, pool).map((c) => c.char))).toEqual(new Set(["是", "事", "市", "試"]));
+    expect(new Set(typeChoices(target, pool).map((c) => c.char))).toEqual(new Set(["是", "事", "市", "試"]));
   });
 });

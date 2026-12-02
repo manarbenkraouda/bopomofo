@@ -167,7 +167,7 @@ export function recognize(userStrokes, templates, candidates) {
   return ranked.filter((r) => (seen.has(r.ch) ? false : seen.add(r.ch)));
 }
 
-function dirWord(a, b) {
+export function dirWord(a, b) {
   const dx = b[0] - a[0],
     dy = b[1] - a[1];
   const h = dx > 0 ? "left to right" : "right to left";
@@ -185,7 +185,7 @@ function dirWord(a, b) {
   );
 }
 
-function shapeHint(u, t, D, reversed) {
+export function shapeHint(u, t, D, reversed) {
   const uu = reversed ? [...u].reverse() : u;
   const lr = pathLength(uu) / Math.max(pathLength(t), 1);
   if (pathLength(t) > D * 0.12) {

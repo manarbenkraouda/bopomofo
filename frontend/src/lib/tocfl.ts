@@ -3,8 +3,16 @@
 // it (backend/app/tocfl.py has the same rule), so a learner who aims at A2 never sees a C1 character.
 export const BANDS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 export type Band = (typeof BANDS)[number];
-export type TocflMode = "read" | "write";
-export const MODES: TocflMode[] = ["read", "write"];
+// The modes and the unit kind of their answers (backend tocfl.MODES). Read: character to meaning. Type: sound and
+// meaning to character, among characters that sound the same. Write: the character by hand, stroke by stroke.
+export type TocflMode = "read" | "type" | "write";
+export const MODES: TocflMode[] = ["read", "type", "write"];
+export const KIND: Record<TocflMode, "char_read" | "char_type" | "char_write"> = {
+  read: "char_read",
+  type: "char_type",
+  write: "char_write",
+};
+export const isMode = (v: unknown): v is TocflMode => (MODES as unknown[]).includes(v);
 
 export type TocflChar = {
   char: string;
@@ -17,8 +25,12 @@ export type TocflChar = {
   word: string | null;
   word_zhuyin: string | null;
   word_english: string | null;
-  /** Characters with the same sound, or close: the wrong choices of the writing mode. */
+  /** Characters with the same sound, or close: the wrong choices of the typing mode. */
   sound_alikes: string[];
+  /** The number of strokes; 0 when there is no stroke data (the writing mode leaves the character out). */
+  strokes: number;
+  /** Where the stroke order comes from: "tw" the Taiwan standard, "cn" the mainland one (it can differ), null none. */
+  stroke_order: "tw" | "cn" | null;
 };
 export type TocflData = { about: string; bands: { band: Band; levels: string[] }[]; chars: TocflChar[] };
 
@@ -70,7 +82,7 @@ export function readChoices(c: TocflChar, pool: TocflChar[], rnd = Math.random):
  * characters of the pool with the same initial, then any of the pool. The data leaves out sound-alikes that make a real
  * word in its place (台 for 臺 in 臺灣), so there is one right answer.
  */
-export function writeChoices(c: TocflChar, pool: TocflChar[], rnd = Math.random): TocflChar[] {
+export function typeChoices(c: TocflChar, pool: TocflChar[], rnd = Math.random): TocflChar[] {
   const byChar = new Map(pool.map((x) => [x.char, x]));
   const out = [c];
   const add = (x: TocflChar | undefined) => {

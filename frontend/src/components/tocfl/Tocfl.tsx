@@ -1,7 +1,8 @@
 "use client";
-// TOCFL (beta): the characters of the learner's TOCFL level and below (lib/tocfl.ts), in two modes.
-// Read: see a character and pick its meaning among 4. Write: see its meaning, Bopomofo, and word, and pick the character
+// TOCFL (beta): the characters of the learner's TOCFL level and below (lib/tocfl.ts), in three modes.
+// Read: see a character and pick its meaning among 4. Type: see its meaning, Bopomofo, and word, and pick the character
 // among 4 that sound the same or close, as on a Bopomofo keyboard (the TOCFL writing test is typed).
+// Write: write the character by hand, stroke by stroke (WriteQuiz).
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -14,13 +15,15 @@ import { useLevels } from "@/lib/levels";
 import { useReview } from "@/lib/review";
 import { playSfx } from "@/lib/sfx";
 import {
+  isMode,
   isBand,
+  KIND,
   meaningOf,
   MODES,
   poolOf,
   readChoices,
   readsAsWord,
-  writeChoices,
+  typeChoices,
   type Band,
   type TocflChar,
   type TocflData,
@@ -31,17 +34,19 @@ import { PlayButton } from "@/components/PlayButton";
 import { Burst, fxClass, StatusPill } from "@/components/quiz/Feedback";
 import { ActionBar } from "@/components/shell/ActionBar";
 import { Kbd } from "@/components/shell/Kbd";
+import { Word } from "./Word";
+import { WriteQuiz } from "./WriteQuiz";
 
-const MODE_LABEL: Record<TocflMode, string> = { read: "Read", write: "Write" };
+const MODE_LABEL: Record<TocflMode, string> = { read: "Read", type: "Type", write: "Write" };
 const toneless = (z: string) => z.replace(/[ˊˇˋ˙]/g, "");
 
 type Q = { c: TocflChar; options: TocflChar[] };
 
 export function Tocfl() {
   const modeParam = useSearchParams().get("mode");
-  const [mode, setMode] = useState<TocflMode>(modeParam === "write" ? "write" : "read");
+  const [mode, setMode] = useState<TocflMode>(isMode(modeParam) ? modeParam : "read");
   useEffect(() => {
-    if (modeParam === "read" || modeParam === "write") setMode(modeParam);
+    if (isMode(modeParam)) setMode(modeParam);
   }, [modeParam]);
   // Only the modes of the learner's level: a locked mode (also from a link) falls back to the first open one.
   const { open, known } = useLevels();
@@ -90,6 +95,8 @@ export function Tocfl() {
   if (error) return <div className="card p-3 text-sm text-bad">{error}</div>;
   if (!data || !target) return null;
   // One quiz per mode: each mode has its own card order and its own memory of past tests.
+  if (mode === "write")
+    return <WriteQuiz key={mode} data={data} target={target} chips={chips} modeKeys={keys} ready={known} />;
   return <Quiz key={mode} mode={mode} data={data} target={target} chips={chips} modeKeys={keys} ready={known} />;
 }
 
@@ -101,7 +108,7 @@ function Quiz({
   modeKeys,
   ready,
 }: {
-  mode: TocflMode;
+  mode: "read" | "type";
   data: TocflData;
   target: { band: Band; chosen: boolean };
   chips: React.ReactNode;
@@ -133,7 +140,7 @@ function Quiz({
     const id = review().next(ids, focused.length ? pool.map((c) => c.char) : []);
     const c = id ? byChar.get(id) : undefined;
     if (!c) return;
-    setQ({ c, options: mode === "read" ? readChoices(c, pool) : writeChoices(c, pool) });
+    setQ({ c, options: mode === "read" ? readChoices(c, pool) : typeChoices(c, pool) });
     setPicked(null);
     setMisses([]);
     setHelped(false);
@@ -168,7 +175,7 @@ function Quiz({
         setScore((s) => ({ n: s.n + 1, ok: s.ok + (counted ? 1 : 0), streak: counted ? s.streak + 1 : 0 }));
         review().answer(q.c.char, counted, true, ok && helpedNow);
       } else setMisses((m) => [...m, o.char]);
-      // Save the character picked: the stats show which characters are taken for others, and in writing whether the
+      // Save the character picked: the stats show which characters are taken for others, and in typing whether the
       // wrong one sounds the same (a homophone) or not.
       api.event({
         area: "tocfl",
@@ -182,7 +189,7 @@ function Quiz({
         replays: replays.current,
         units: [
           {
-            kind: mode === "read" ? "char_read" : "char_write",
+            kind: KIND[mode],
             expected: q.c.char,
             actual: o.char,
             ok,
@@ -215,7 +222,7 @@ function Quiz({
   );
 
   // Reading: the hint shows the Bopomofo, plays the sound, and shows a word; before the answer, it counts as help.
-  // Writing already shows the Bopomofo, so hearing it gives nothing away.
+  // Typing already shows the Bopomofo, so hearing it gives nothing away.
   const hint = () => {
     if (!q) return;
     if (picked === null && mode === "read") {
@@ -226,7 +233,7 @@ function Quiz({
     playAudio(sound(q.c));
   };
 
-  const hintLabel = mode === "write" || picked || helped ? "Hear it" : "Show a hint";
+  const hintLabel = mode === "type" || picked || helped ? "Hear it" : "Show a hint";
   useHotkeys("tocfl", [
     ...ANSWER_KEYS.map((keys, i) => ({
       keys,
@@ -286,7 +293,7 @@ function Quiz({
           {mode === "read" ? (
             <ReadPrompt c={q.c} done={done} helped={helped} right={right} />
           ) : (
-            <WritePrompt c={q.c} done={done} right={right} />
+            <TypePrompt c={q.c} done={done} right={right} />
           )}
           {done && <PlayButton src={sound(q.c)} title="Play again (Space)" />}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4 w-full max-w-3xl">
@@ -380,19 +387,6 @@ function Quiz({
   );
 }
 
-/** The word of a character, with the character marked: 葡萄 with 萄 in the accent color. */
-function Word({ c, blank = false }: { c: TocflChar; blank?: boolean }) {
-  const word = c.word ?? c.char;
-  const at = word.indexOf(c.char);
-  return (
-    <>
-      {word.slice(0, at)}
-      <span className={blank ? "text-muted" : "text-accent"}>{blank ? "＿" : c.char}</span>
-      {word.slice(at + 1)}
-    </>
-  );
-}
-
 function ReadPrompt({ c, done, helped, right }: { c: TocflChar; done: boolean; helped: boolean; right: boolean }) {
   const asWord = readsAsWord(c);
   const big = asWord && (c.word?.length ?? 1) > 2 ? "text-[clamp(56px,12vw,120px)]" : "text-[clamp(80px,18vh,180px)]";
@@ -418,7 +412,7 @@ function ReadPrompt({ c, done, helped, right }: { c: TocflChar; done: boolean; h
   );
 }
 
-function WritePrompt({ c, done, right }: { c: TocflChar; done: boolean; right: boolean }) {
+function TypePrompt({ c, done, right }: { c: TocflChar; done: boolean; right: boolean }) {
   return (
     <div className="flex flex-col items-center gap-2 text-center">
       <div

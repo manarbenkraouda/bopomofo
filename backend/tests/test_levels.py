@@ -97,6 +97,7 @@ def test_level_one_opens_the_alphabet_and_the_tones_only(tmpdb):
         "numbers/speak",
         "characters",
         "tocfl/read",
+        "tocfl/type",
         "tocfl/write",
     ]
     assert st["symbols"] == levels.INITIALS and set(st["step_types"]) == {
@@ -106,6 +107,7 @@ def test_level_one_opens_the_alphabet_and_the_tones_only(tmpdb):
         "numbers",
         "characters",
         "tocfl_read",
+        "tocfl_type",
         "tocfl_write",
     }
     assert coach.cleaning.clean_step({"type": "write_symbols", "syms": ["ㄅ"]}, set()) is None
@@ -321,6 +323,7 @@ def test_settings_open_levels_without_the_goals_and_keep_the_earned_level(tmpdb)
         "numbers/speak",
         "characters",
         "tocfl/read",
+        "tocfl/type",
         "tocfl/write",
     ]
     know(levels.SYMS)

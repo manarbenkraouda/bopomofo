@@ -26,7 +26,7 @@ import math
 import time
 from dataclasses import dataclass
 
-from . import db
+from . import db, tocfl
 from .numbers import BANDS, band as number_band
 from .zhuyin import BOPOMOFO, RULES, SYMS
 
@@ -124,10 +124,11 @@ EXERCISES: dict[str, tuple[str, str, Spec | None]] = {
     # Traditional characters: see a character or word and pick its meaning. Items: char:<the word shown>.
     "characters": ("Characters", "/characters", Spec("characters", None, ("char",), 6000, 10, 5, 85)),
     # TOCFL characters (beta), from the learner's TOCFL level and below (tocfl.py). Items: char:<the character>.
-    # Read: see a character, pick its meaning. Write: see its sound and meaning, pick it among characters that sound the
-    # same, as on a Bopomofo keyboard (the TOCFL writing test is typed).
+    # Read: see a character, pick its meaning. Type: see its sound and meaning, pick it among characters that sound the
+    # same, as on a Bopomofo keyboard (the TOCFL writing test is typed). Write: write it by hand, stroke by stroke.
     "tocfl/read": ("TOCFL reading", "/tocfl?mode=read", Spec("tocfl", "read", ("char_read",), 6000, 10, 5, 85)),
-    "tocfl/write": ("TOCFL writing", "/tocfl?mode=write", Spec("tocfl", "write", ("char_write",), 8000, 10, 5, 85)),
+    "tocfl/type": ("TOCFL typing", "/tocfl?mode=type", Spec("tocfl", "type", ("char_type",), 8000, 10, 5, 85)),
+    "tocfl/write": ("TOCFL handwriting", "/tocfl?mode=write", Spec("tocfl", "write", ("char_write",), None, 10, 3, 80)),
 }
 TONES4 = ["tone:1", "tone:2", "tone:3", "tone:4"]
 TONES5 = [*TONES4, "tone:5"]
@@ -152,6 +153,7 @@ LEVELS: list[dict] = [
             "numbers/speak",
             "characters",
             "tocfl/read",
+            "tocfl/type",
             "tocfl/write",
         ],
         "about": "Learn the 37 symbols by sight, train your ear on the four tones, and learn the numbers and first characters.",
@@ -266,6 +268,7 @@ STEP_EXERCISE = {
     "numbers": "numbers/listen",
     "characters": "characters",
     "tocfl_read": "tocfl/read",
+    "tocfl_type": "tocfl/type",
     "tocfl_write": "tocfl/write",
 }
 
@@ -301,7 +304,7 @@ def exercise_of(href: str) -> str | None:
     if path == "/numbers":
         return "numbers/" + ("speak" if q.get("mode") == "speak" else "listen")
     if path == "/tocfl":
-        return "tocfl/" + ("write" if q.get("mode") == "write" else "read")
+        return "tocfl/" + (q.get("mode") if q.get("mode") in ("type", "write") else "read")
     key = path.strip("/")
     return key if key in EXERCISES else None
 
@@ -431,7 +434,7 @@ def milestone_exercises(c: dict) -> list[str]:
     if a == "numbers":
         return ["numbers/listen", "numbers/speak"]
     if a == "tocfl":
-        return {"char_read": ["tocfl/read"], "char_write": ["tocfl/write"]}.get(u, ["tocfl/read", "tocfl/write"])
+        return {k: ["tocfl/" + m] for m, k in tocfl.MODES.items()}.get(u, ["tocfl/" + m for m in tocfl.MODES])
     return [a] if a in EXERCISES else []
 
 
@@ -502,7 +505,7 @@ def _keys_of(kind: str, expected: str) -> list[str]:
     if kind == "number":
         # One item per size band: single numbers repeat too rarely to earn stars.
         return ["num:" + number_band(int(expected))] if expected.isdigit() else []
-    if kind in ("char", "char_read", "char_write"):
+    if kind == "char" or kind in tocfl.KINDS:
         return ["char:" + expected] if expected else []
     return list(dict.fromkeys(ch for ch in expected if ch in BOPOMOFO))
 
@@ -572,7 +575,7 @@ _HISTORY_SQL = (
     "SELECT u.area, u.mode, u.kind, u.expected, u.ok, u.help, u.try_n, u.day, u.ts, u.event_id, e.ms,"
     " COALESCE(e.details::jsonb ->> 'learn', 'false') NOT IN ('false', '0', '') AS learn"
     " FROM practice_units u JOIN events e ON e.id = u.event_id WHERE u.ok IS NOT NULL"
-    " AND u.kind IN ('symbol','tone','initial','final','sandhi','number','char','char_read','char_write')"
+    " AND u.kind IN ('symbol','tone','initial','final','sandhi','number','char','char_read','char_type','char_write')"
 )
 
 
@@ -1076,6 +1079,7 @@ REMEDY = {
     "numbers/speak": "numbers",
     "characters": "characters",
     "tocfl/read": "tocfl_read",
+    "tocfl/type": "tocfl_type",
     "tocfl/write": "tocfl_write",
 }
 
@@ -1115,7 +1119,7 @@ def remediation(st: dict, limit: int = 2) -> list[dict]:
             out.append({**base, "type": t, "params": {"rules": rules, "mode": rp["mode"]}, "target": 10})
         elif t == "numbers" and bands:
             out.append({**base, "type": t, "params": {"mode": rp["mode"], "bands": bands, "nums": []}, "target": 10})
-        elif t in ("characters", "tocfl_read", "tocfl_write") and chars:
+        elif (t == "characters" or t in tocfl.STEP_MODE) and chars:
             out.append({**base, "type": t, "params": {"chars": chars}, "target": max(8, 2 * len(chars))})
         elif t in ("read_symbols", "recognize_symbols", "write_symbols") and syms:
             out.append({**base, "type": t, "params": {"syms": syms}, "target": max(6, 2 * len(syms))})

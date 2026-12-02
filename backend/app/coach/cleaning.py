@@ -117,14 +117,19 @@ def clean_step(s: dict, known_texts: set[str], scale: float = 1.0, op: dict | No
                 [r["hanzi"] for r in db.list_sentences(500)] if any(w not in characters.deck() for w in words) else []
             )
             p = {"chars": [w for w in dict.fromkeys(words) if characters.valid(w, texts)][:12]}
-        elif t in ("tocfl_read", "tocfl_write"):
+        elif t in tocfl.STEP_MODE:
             # Only for a learner who picked a TOCFL level, and only characters of that level and below: a learner who
-            # aims at A2 never gets a C1 character.
+            # aims at A2 never gets a C1 character. Handwriting needs the strokes of the character.
             if not tocfl.chosen():
                 return None
             src = s.get("params") if isinstance(s.get("params"), dict) else s
             chars = [str(x).strip() for x in src.get("chars") or [] if isinstance(x, str)]
-            p = {"chars": [c for c in dict.fromkeys(chars) if tocfl.allowed(c)][:12]}
+            write = t == "tocfl_write"
+            p = {
+                "chars": [c for c in dict.fromkeys(chars) if tocfl.allowed(c) and (not write or tocfl.writable(c))][:12]
+            }
+            if write and src.get("learn"):
+                p["learn"] = True
         elif t in SYMBOL_TYPES:
             p = {"syms": [x for x in validate.syms(s.get("syms"), single=True) if x in op["symbols"]]}
         else:
@@ -158,6 +163,7 @@ def clean_milestone(m: dict) -> dict | None:
         "number",
         "char",
         "char_read",
+        "char_type",
         "char_write",
     ):
         return None
@@ -179,7 +185,7 @@ def clean_milestone(m: dict) -> dict | None:
         exp = [w for w in dict.fromkeys(str(x).strip() for x in (m.get("expected") or [])) if characters.valid(w)][:12]
         if m["area"] != "characters":
             return None
-    elif unit in ("char_read", "char_write"):
+    elif unit in tocfl.KINDS:
         # Empty: every character of the kind. Characters above the learner's TOCFL level are removed.
         if m["area"] != "tocfl" or not tocfl.chosen():
             return None
@@ -195,13 +201,13 @@ def clean_milestone(m: dict) -> dict | None:
             if unit not in ("score", "alphabet")
             else []
         )
-    if unit not in ("score", "alphabet", "number", "char_read", "char_write") and not exp:
+    if unit not in ("score", "alphabet", "number", *tocfl.KINDS) and not exp:
         return None
     if m["area"] == "numbers" and unit != "number":
         return None
     if (m["area"] == "characters") != (unit == "char"):
         return None
-    if (m["area"] == "tocfl") != (unit in ("char_read", "char_write")):
+    if (m["area"] == "tocfl") != (unit in tocfl.KINDS):
         return None
     if unit == "score" and m["area"] != "speaking":
         return None

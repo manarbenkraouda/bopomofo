@@ -265,8 +265,8 @@ def _href(area: str, kind: str, expected: str, also: list | None = None) -> str 
     vals = [expected] + [a for a in (also or []) if a and a not in ("∅", "?", expected)]
     if kind == "char":
         return "/characters?chars=" + quote(",".join(vals[:6]))
-    if kind in ("char_read", "char_write"):
-        mode = "read" if kind == "char_read" else "write"
+    if kind in tocfl.KINDS:
+        mode = tocfl.MODE_OF_KIND[kind]
         return f"/tocfl?mode={mode}&chars=" + quote(",".join(v for v in vals[:6] if v in tocfl.chars()))
     if kind == "sandhi":
         if expected not in RULES:
@@ -489,12 +489,13 @@ def char_stats(days: int | None = None) -> dict:
 
 
 def tocfl_stats(days: int | None = None) -> dict:
-    """TOCFL characters (beta), first tries only, per mode (read: character to meaning; write: sound and meaning to
-    character): accuracy and coverage per CEFR level (seen = tested at least once, known = ★★★ in the level path), the
-    weakest characters, and the characters picked instead (same_sound: a homophone, the usual writing error)."""
+    """TOCFL characters (beta), first tries only, per mode (tocfl.MODES: read, type, write): accuracy and coverage per
+    CEFR level (seen = tested at least once, known = ★★★ in the level path), the weakest characters, the characters picked
+    instead in reading and typing (same_sound: a homophone), and the stroke problems of the handwriting."""
     rows = _rows(
-        "SELECT u.kind, u.expected, u.actual, u.ok, u.help FROM practice_units u"
-        " WHERE u.kind IN ('char_read','char_write') AND u.try_n=0 AND u.ok IS NOT NULL AND u.day>=? ORDER BY u.ts",
+        "SELECT u.kind, u.expected, u.actual, u.ok, u.help, u.pos FROM practice_units u"
+        " WHERE u.kind IN ('char_read','char_type','char_write','char_stroke') AND u.try_n=0 AND u.ok IS NOT NULL"
+        " AND u.day>=? ORDER BY u.ts",
         (_since(days),),
     )
     info = tocfl.chars()
@@ -502,12 +503,20 @@ def tocfl_stats(days: int | None = None) -> dict:
     stars = levels.all_stars() if db.current_user() else {}
     per: dict[tuple, list[int]] = defaultdict(lambda: [0, 0])
     mix: Counter = Counter()
+    stroke_errors: dict[str, Counter] = defaultdict(Counter)
+    stroke_n: Counter = Counter()
     for r in rows:
-        mode = "read" if r["kind"] == "char_read" else "write"
+        if r["kind"] == "char_stroke":
+            # One row per stroke: its status on the first attempt (ok, rough, order, reversed, wrong).
+            stroke_n[r["expected"]] += 1
+            if not r["ok"]:
+                stroke_errors[r["expected"]][r["actual"] or "?"] += 1
+            continue
+        mode = tocfl.MODE_OF_KIND[r["kind"]]
         g = _good(r)
         per[(mode, r["expected"])][0] += 1
         per[(mode, r["expected"])][1] += g
-        if not r["ok"] and r["actual"] not in (None, "", "?", r["expected"]):
+        if mode != "write" and not r["ok"] and r["actual"] not in (None, "", "?", r["expected"]):
             mix[(mode, r["expected"], r["actual"])] += 1
 
     def toneless(c: str) -> str:
@@ -517,7 +526,7 @@ def tocfl_stats(days: int | None = None) -> dict:
     for band in tocfl.BANDS:
         in_band = [c for c, x in info.items() if x["band"] == band]
         row: dict = {"band": band, "chars": len(in_band), "in_target": band in tocfl.bands_up_to(target)}
-        for mode in ("read", "write"):
+        for mode in tocfl.MODES:
             st = stars.get("tocfl/" + mode, {})
             n = sum(per[(mode, c)][0] for c in in_band if (mode, c) in per)
             ok = sum(per[(mode, c)][1] for c in in_band if (mode, c) in per)
@@ -544,6 +553,13 @@ def tocfl_stats(days: int | None = None) -> dict:
         ),
         key=lambda x: (x["acc"] or 0, -x["n"]),
     )
+    strokes = sorted(
+        (
+            {"char": c, "strokes": stroke_n[c], "errors": sum(e.values()), "kinds": dict(e)}
+            for c, e in stroke_errors.items()
+        ),
+        key=lambda x: (-x["errors"] / x["strokes"], -x["errors"]),
+    )
     return {
         "target": target,
         "chosen": tocfl.chosen(),
@@ -553,12 +569,14 @@ def tocfl_stats(days: int | None = None) -> dict:
             {"mode": m, "expected": e, "picked": a, "same_sound": toneless(e) == toneless(a), "n": n}
             for (m, e, a), n in mix.most_common(15)
         ],
+        "strokes": strokes[:20],
+        "stroke_kinds": dict(sum((Counter(x["kinds"]) for x in strokes), Counter())),
     }
 
 
 def item_stats(units: list[dict], today: date) -> list[dict]:
     """Per (area, kind, expected): first-try accuracy, recency-weighted weak score, trend, and top confusions."""
-    first = [u for u in units if u["try_n"] == 0 and u["ok"] is not None and u["kind"] != "stroke"]
+    first = [u for u in units if u["try_n"] == 0 and u["ok"] is not None and u["kind"] not in ("stroke", "char_stroke")]
     base: dict[tuple, list[float]] = defaultdict(lambda: [0.0, 0.0])
     for u in first:
         b = base[(u["area"], u["kind"])]
@@ -584,7 +602,7 @@ def item_stats(units: list[dict], today: date) -> list[dict]:
         d["last"] = max(d["last"], u["day"])
     conf: dict[tuple, Counter] = defaultdict(Counter)
     for u in units:
-        if u["kind"] in ("stroke", "order") or u["ok"]:
+        if u["kind"] in ("stroke", "order", "char_stroke") or u["ok"]:
             continue
         if u["actual"] is not None and u["actual"] != u["expected"]:
             conf[(u["area"], u["kind"], u["expected"])][u["actual"]] += 1
@@ -715,7 +733,7 @@ def compute(days: int | None = 30, area: str | None = None) -> dict:
     conf: Counter = Counter()
     tot: dict[tuple, list[int]] = defaultdict(lambda: [0, 0])
     for u in units:
-        if u["kind"] in ("stroke", "order") or u["ok"] is None:
+        if u["kind"] in ("stroke", "order", "char_stroke") or u["ok"] is None:
             continue
         k = (u["area"], u["kind"], u["expected"])
         tot[k][0] += 1
@@ -1144,7 +1162,7 @@ def challenges(today: date | None = None, op: dict | None = None) -> list[dict]:
         )
     # TOCFL characters: the characters most often read or written wrong, per mode. Only characters of the learner's
     # TOCFL level and below (a lower target in Settings leaves the higher ones out).
-    for kind, verb in (("char_read", "Read"), ("char_write", "Write")):
+    for kind, verb in (("char_read", "Read"), ("char_type", "Type"), ("char_write", "Write")):
         w = [i for i in weakest("tocfl", kind, 8, 2) if tocfl.allowed(i["expected"])][:4]
         if w:
             chars = [i["expected"] for i in w]

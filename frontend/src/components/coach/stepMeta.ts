@@ -13,6 +13,7 @@ export const STEP_ICON: Record<string, string> = {
   numbers: "數",
   characters: "字",
   tocfl_read: "考",
+  tocfl_type: "考",
   tocfl_write: "考",
 };
 
@@ -29,7 +30,8 @@ export const STEP_KIND: Record<string, string> = {
   numbers: "Numbers",
   characters: "Characters",
   tocfl_read: "TOCFL · reading",
-  tocfl_write: "TOCFL · writing",
+  tocfl_type: "TOCFL · typing",
+  tocfl_write: "TOCFL · handwriting",
 };
 
 export const DOMAIN: Record<string, string> = {
@@ -71,7 +73,8 @@ export function focusChips(s: CoachStep): string[] {
     if (p.nums?.length) out.push(p.nums.length + " picked numbers");
   }
   if (s.type === "characters" && p.chars?.length) out.push(p.chars.join(" "));
-  if ((s.type === "tocfl_read" || s.type === "tocfl_write") && p.chars?.length) out.push(p.chars.join(" "));
+  if (s.type.startsWith("tocfl_") && p.chars?.length) out.push(p.chars.join(" "));
+  if (s.type === "tocfl_write" && p.learn) out.push("learn: trace the outline");
   return out;
 }
 

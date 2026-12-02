@@ -17,6 +17,14 @@ from . import db
 FILE = Path(__file__).resolve().parents[2] / "frontend" / "public" / "data" / "tocfl.json"
 BANDS = ("A1", "A2", "B1", "B2", "C1", "C2")
 DEFAULT_BAND = "A1"
+# The three modes, with the unit kind of their answers. read: see a character, pick its meaning. type: see its sound and
+# meaning, pick it among characters that sound the same (as on a Bopomofo keyboard; the TOCFL writing test is typed).
+# write: write it by hand, stroke by stroke (char_stroke units hold each stroke).
+MODES = {"read": "char_read", "type": "char_type", "write": "char_write"}
+KINDS = tuple(MODES.values())
+MODE_OF_KIND = {kind: mode for mode, kind in MODES.items()}
+# The coach step type of each mode.
+STEP_MODE = {"tocfl_read": "read", "tocfl_type": "type", "tocfl_write": "write"}
 
 
 @cache
@@ -57,3 +65,8 @@ def pool(band: str | None = None) -> list[str]:
 def allowed(c: str, band: str | None = None) -> bool:
     x = chars().get(c)
     return bool(x) and x["band"] in bands_up_to(band or target())
+
+
+def writable(c: str) -> bool:
+    """The handwriting mode needs the strokes of the character: 5 characters of the list have none."""
+    return bool((chars().get(c) or {}).get("strokes"))

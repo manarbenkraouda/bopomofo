@@ -36,7 +36,8 @@ import pg8000.dbapi
 from . import config
 
 pg8000.dbapi.paramstyle = "qmark"  # pg8000 reads the style from the module only
-# char_read and char_write: one TOCFL character, read for its meaning or picked for its sound (tocfl.py).
+# char_read, char_type, char_write: one TOCFL character, read, typed, or written by hand (tocfl.MODES);
+# char_stroke: one stroke of a character written by hand.
 UNIT_KINDS = {
     "tone",
     "initial",
@@ -49,7 +50,9 @@ UNIT_KINDS = {
     "number",
     "char",
     "char_read",
+    "char_type",
     "char_write",
+    "char_stroke",
 }
 MIGRATIONS = Path(__file__).parent / "migrations"
 POOL_SIZE = 10

@@ -5,15 +5,21 @@ import Link from "next/link";
 import { accTone, tint } from "./charts";
 import { percent } from "./display";
 
-const href = (mode: "read" | "write", chars: string[]) =>
-  "/tocfl?mode=" + mode + "&chars=" + encodeURIComponent(chars.join(","));
-const MODE_NAME = { read: "Read", write: "Write" } as const;
+type Mode = "read" | "type" | "write";
+const MODES: Mode[] = ["read", "type", "write"];
+const href = (mode: Mode, chars: string[]) => "/tocfl?mode=" + mode + "&chars=" + encodeURIComponent(chars.join(","));
+const MODE_NAME: Record<Mode, string> = { read: "Read", type: "Type", write: "Write" };
+const STROKE_ERROR: Record<string, string> = {
+  order: "out of order",
+  reversed: "the wrong way",
+  wrong: "wrong shape",
+};
 
 // ---------- TOCFL characters (beta) ----------
 
 export function TocflView({ data }: { data: Data }) {
   const t = data.tocfl;
-  if (!t || !t.bands.some((b) => b.read.seen || b.write.seen))
+  if (!t || !t.bands.some((b) => MODES.some((m) => b[m]?.seen)))
     return (
       <div className="card p-6 text-muted">
         No TOCFL characters yet. Pick your TOCFL level in{" "}
@@ -23,7 +29,7 @@ export function TocflView({ data }: { data: Data }) {
         , then open TOCFL to read and write the characters of your level.
       </div>
     );
-  const shown = t.bands.filter((b) => b.in_target || b.read.seen || b.write.seen);
+  const shown = t.bands.filter((b) => b.in_target || MODES.some((m) => b[m]?.seen));
   return (
     <div className="grid items-start gap-4 md:gap-5 lg:grid-cols-[1.3fr_1fr]">
       <section className="card p-4 md:p-5">
@@ -39,7 +45,7 @@ export function TocflView({ data }: { data: Data }) {
           <thead className="text-xs text-muted">
             <tr>
               <th className="text-left font-normal">Level</th>
-              {(["read", "write"] as const).map((m) => (
+              {MODES.map((m) => (
                 <th key={m} className="text-right font-normal">
                   {MODE_NAME[m]}: known · seen · right
                 </th>
@@ -52,7 +58,7 @@ export function TocflView({ data }: { data: Data }) {
                 <td className="py-1.5">
                   <b>{b.band}</b> <span className="text-xs text-muted">{b.chars} characters</span>
                 </td>
-                {(["read", "write"] as const).map((m) => (
+                {MODES.map((m) => (
                   <td key={m} className="py-1.5 text-right">
                     {b[m].known} · {b[m].seen}
                     {" · "}
@@ -69,7 +75,7 @@ export function TocflView({ data }: { data: Data }) {
             ))}
           </tbody>
         </table>
-        {(["read", "write"] as const).map((m) => {
+        {MODES.map((m) => {
           const weak = t.weak.filter((w) => w.mode === m);
           if (!weak.length) return null;
           return (
@@ -123,6 +129,39 @@ export function TocflView({ data }: { data: Data }) {
           ))
         ) : (
           <div className="text-sm text-muted">No mix-ups in this range.</div>
+        )}
+        <h2 className="mt-6 mb-1 font-semibold">Handwriting: stroke problems</h2>
+        {t.strokes?.length ? (
+          <>
+            <p className="mb-2 text-xs text-muted">
+              First attempt at each stroke:{" "}
+              {Object.entries(t.stroke_kinds)
+                .map(([k, n]) => n + " " + (STROKE_ERROR[k] ?? k))
+                .join(" · ")}
+              . Click a character to write it again.
+            </p>
+            {t.strokes.map((x) => (
+              <Link
+                key={x.char}
+                href={href("write", [x.char])}
+                className="flex items-center gap-3 rounded-lg px-1.5 py-1 text-sm hover:bg-raise"
+              >
+                <b lang="zh-TW" className="cjk text-lg">
+                  {x.char}
+                </b>
+                <span className="text-xs text-muted">
+                  {Object.entries(x.kinds)
+                    .map(([k, n]) => n + " " + (STROKE_ERROR[k] ?? k))
+                    .join(", ")}
+                </span>
+                <span className="ml-auto text-xs text-muted">
+                  {x.errors} of {x.strokes} strokes
+                </span>
+              </Link>
+            ))}
+          </>
+        ) : (
+          <div className="text-sm text-muted">No stroke problems in this range.</div>
         )}
       </section>
     </div>

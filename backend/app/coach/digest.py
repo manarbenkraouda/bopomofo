@@ -97,7 +97,8 @@ def digest(lv: dict | None = None) -> dict:
         i
         for i in items
         if i["n"] >= 3
-        and i["kind"] in ("tone", "initial", "final", "symbol", "sandhi", "char", "char_read", "char_write")
+        and i["kind"]
+        in ("tone", "initial", "final", "symbol", "sandhi", "char", "char_read", "char_type", "char_write")
     ]
     mastered = [f"{i['area']} {i['kind']} {i['expected']}" for i in skills if is_mastered(i)]
     weak = [row(i) for i in skills if not is_mastered(i)]
@@ -354,9 +355,10 @@ def digest(lv: dict | None = None) -> dict:
             "target_level": toc["target"],
             "level_chosen": toc["chosen"],
             "by_level": toc["bands"],
-            "skills": pick(lambda r: r["unit"] in ("char_read", "char_write")),
+            "skills": pick(lambda r: r["unit"] in ("char_read", "char_type", "char_write")),
             "weakest": toc["weak"][:30],
             "picked_instead": toc["mixups"],
+            "handwriting_stroke_problems": toc["strokes"],
         },
         "symbols": {
             "skills": pick(lambda r: r["unit"] == "symbol" or (r["area"] == "writing" and r["unit"] == "tone"), 40),

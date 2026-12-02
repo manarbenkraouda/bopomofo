@@ -25,7 +25,9 @@ export type Unit = {
     | "number"
     | "char"
     | "char_read"
-    | "char_write";
+    | "char_type"
+    | "char_write"
+    | "char_stroke";
   expected: string | number;
   actual?: string | number | null;
   ok?: boolean | null;
@@ -216,9 +218,16 @@ export type TocflStats = {
   /** The level the learner aims at (A1 until one is picked in Settings), and whether one was picked. */
   target: string;
   chosen: boolean;
-  bands: { band: string; chars: number; in_target: boolean; read: TocflModeStats; write: TocflModeStats }[];
+  bands: {
+    band: string;
+    chars: number;
+    in_target: boolean;
+    read: TocflModeStats;
+    type: TocflModeStats;
+    write: TocflModeStats;
+  }[];
   weak: {
-    mode: "read" | "write";
+    mode: "read" | "type" | "write";
     char: string;
     band: string | null;
     english: string | null;
@@ -226,5 +235,8 @@ export type TocflStats = {
     ok: number;
     acc: number | null;
   }[];
-  mixups: { mode: "read" | "write"; expected: string; picked: string; same_sound: boolean; n: number }[];
+  mixups: { mode: "read" | "type"; expected: string; picked: string; same_sound: boolean; n: number }[];
+  /** Handwriting: the characters with the most stroke errors (kinds: order, reversed, wrong), first attempts only. */
+  strokes: { char: string; strokes: number; errors: number; kinds: Record<string, number> }[];
+  stroke_kinds: Record<string, number>;
 };

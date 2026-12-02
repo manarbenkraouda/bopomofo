@@ -26,6 +26,7 @@ TYPES = {
     "numbers": "numbers",
     "characters": "characters",
     "tocfl_read": "tocfl",
+    "tocfl_type": "tocfl",
     "tocfl_write": "tocfl",
 }
 DECK_TYPES = {"listen_tones", "listen_sounds", "speak_sounds", "write_syllables"}
@@ -41,7 +42,8 @@ DEFAULT_TARGET = {
     "numbers": 12,
     "characters": 12,
     "tocfl_read": 15,
-    "tocfl_write": 15,
+    "tocfl_type": 15,
+    "tocfl_write": 8,
 }
 SYMBOL_TYPES = {"read_symbols", "recognize_symbols", "write_symbols"}  # one symbol per answer, focus = single symbols
 SYLLABLES_FILE = ROOT.parent / "frontend" / "public" / "data" / "syllables.json"
@@ -90,18 +92,25 @@ MEASURES = {
         " characters for meaning; no Bopomofo needed",
         False,
     ),
-    "tocfl/write": (
+    "tocfl/type": (
         "TOCFL characters (beta): see the meaning, the Bopomofo, and the word of a character, and pick the character among"
-        " 4 that sound the same or close, as on a Bopomofo keyboard (the TOCFL writing test is typed); measures writing the"
+        " 4 that sound the same or close, as on a Bopomofo keyboard (the TOCFL writing test is typed); measures choosing the"
         " right character for a sound; needs the alphabet",
         True,
+    ),
+    "tocfl/write": (
+        "TOCFL characters (beta): see the meaning and the word of a character (with its sound and Bopomofo), and write the"
+        " character by hand, stroke by stroke; each stroke is checked for shape, direction, and order, and the character"
+        " counts as right only with every stroke right on its first attempt and no hint; measures writing characters from"
+        " memory; no Bopomofo needed",
+        False,
     ),
 }
 # The alphabet comes first: below this many known symbols, every plan starts with the next symbols to learn,
 # and drills that show Bopomofo wait. This is a rule of the app, not a model decision.
 ALPHABET_GATE = 30
 RULES_GATE = True  # the tone rules (3-3, 不, 一) must be known before sentence steps
-NEEDS_ALPHABET = {"listen_sounds", "write_syllables", "tocfl_write"}
+NEEDS_ALPHABET = {"listen_sounds", "write_syllables", "tocfl_type"}
 ALPHABET_STEPS = {"read_symbols", "recognize_symbols", "write_symbols"}
 # Coach notes the learner sees: checkpoint notes and the learner line of a debrief. The rest ("debrief", "skip") is for the next plan.
 VISIBLE_NOTES = "(kind LIKE 'checkpoint:%' OR kind='debrief:learner')"

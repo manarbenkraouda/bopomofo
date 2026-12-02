@@ -15,6 +15,7 @@ export type StepType =
   | "numbers"
   | "characters"
   | "tocfl_read"
+  | "tocfl_type"
   | "tocfl_write";
 
 export type CoachNote = { kind: string; text: string; ts: number };

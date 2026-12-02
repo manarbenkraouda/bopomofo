@@ -17,7 +17,7 @@ export const ROUTE_EXERCISES: Record<string, string[]> = {
   "/sentences": ["sentences"],
   "/numbers": ["numbers/listen", "numbers/speak"],
   "/characters": ["characters"],
-  "/tocfl": ["tocfl/read", "tocfl/write"],
+  "/tocfl": ["tocfl/read", "tocfl/type", "tocfl/write"],
 };
 
 /** One short line per exercise, for the Home tiles and the level path. */
@@ -42,7 +42,8 @@ export const EXERCISE_DESC: Record<string, string> = {
   "numbers/speak": "See a number, say it out loud",
   characters: "See a character, pick its meaning",
   "tocfl/read": "TOCFL characters of your level, read for meaning (beta)",
-  "tocfl/write": "TOCFL characters of your level, picked by sound (beta)",
+  "tocfl/type": "TOCFL characters of your level, picked by sound (beta)",
+  "tocfl/write": "TOCFL characters of your level, written by hand (beta)",
 };
 
 /** The exercise of a link, like levels.exercise_of in the backend: /listening?quiz=zhuyin is "listening/zhuyin". */
@@ -65,7 +66,7 @@ export function exerciseOf(href: string): string | null {
     return "writing/" + (m === "symbol" || m === "word" ? m : "syllable");
   }
   if (path === "/numbers") return "numbers/" + (q.get("mode") === "speak" ? "speak" : "listen");
-  if (path === "/tocfl") return "tocfl/" + (q.get("mode") === "write" ? "write" : "read");
+  if (path === "/tocfl") return "tocfl/" + (["type", "write"].includes(q.get("mode") ?? "") ? q.get("mode") : "read");
   const key = path.replace(/^\/+|\/+$/g, "");
   return ROUTE_EXERCISES["/" + key] ? key : null;
 }

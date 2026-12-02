@@ -39,3 +39,7 @@ export function correctSymbol(
 ): SymbolResult;
 export function splitZhuyin(z: string): { symbols: string[]; tone: string };
 export function resample(pts: Pt[], n?: number): Pt[];
+/** "left to right", "top-left to bottom-right"...: the direction from a to b. */
+export function dirWord(a: Pt, b: Pt): string;
+/** Why a stroke u (resampled) does not fit the template t (resampled): too short, too far left... D: the glyph size. */
+export function shapeHint(u: Pt[], t: Pt[], D: number, reversed: boolean): string;

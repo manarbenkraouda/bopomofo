@@ -1,11 +1,19 @@
 r"""Build frontend/public/data/tocfl.json: the TBCL characters that the TOCFL tests, by CEFR level, with Bopomofo and meanings.
 
-    .venv/bin/python tools/build_tocfl.py --tbcl DIR --cedict FILE
+    .venv/bin/python tools/build_tocfl.py --tbcl DIR --cedict FILE --animcjk DIR --mmah FILE
 
 --tbcl: a clone of https://github.com/ivankra/tocfl (the TBCL tables of the National Academy for Educational Research,
 https://coct.naer.edu.tw/, as CSV: expanded/tbcl-chars.csv, expanded/tbcl.csv, and tbcl-cedict.csv for the meanings of
 the words). --cedict: the CC-CEDICT file (cedict_1_0_ts_utf-8_mdbg.txt, https://www.mdbg.net/chinese/dictionary?page=cc-cedict).
 A TBCL character with two written forms (台/臺, 裡/裏) is kept once, in the first form of the table.
+
+--animcjk: a clone of https://github.com/parsimonhi/animCJK (graphicsZhHant.txt: Traditional characters in the Taiwan
+stroke order and forms). --mmah: graphics.txt of https://github.com/skishore/makemeahanzi (the mainland stroke order).
+Both are derived from Arphic fonts and are under the Arphic Public License (ARPHICPL.TXT, copied next to the files).
+Each character gets frontend/public/data/hanzi/<code point in hex>.json: {"s": the outline of each stroke (SVG paths),
+"m": the centerline of each stroke, in writing order}, in a 1024 box with y up and the baseline at 900, as in both
+sources. animCJK comes first; a character it lacks takes Make Me a Hanzi, and tocfl.json marks it (stroke_order "cn"):
+its stroke order or stroke count can differ from the Taiwan standard (阝 has 3 strokes in Taiwan, 2 on the mainland).
 
 Since August 2021 the TOCFL score report maps each CEFR level to a TBCL level (TOCFL, "TOCFL 成績單新增 TBCL 對應欄位",
 https://tocfl.edu.tw/assets/files/announcement/TOCFLandTBCL01.pdf, reading chart). BANDS below follows that chart:
@@ -34,6 +42,7 @@ import argparse
 import csv
 import json
 import re
+import shutil
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -48,6 +57,7 @@ from pypinyin.style.bopomofo import BopomofoConverter  # noqa: E402
 from app import zhuyin  # noqa: E402
 
 OUT = ROOT.parent / "frontend" / "public" / "data" / "tocfl.json"
+HANZI = ROOT.parent / "frontend" / "public" / "data" / "hanzi"
 BANDS = {
     "A1": ["1", "1*", "2", "2*"],
     "A2": ["3", "3*"],
@@ -191,6 +201,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--tbcl", required=True, type=Path, help="a clone of ivankra/tocfl")
     ap.add_argument("--cedict", required=True, type=Path)
+    ap.add_argument("--animcjk", required=True, type=Path, help="a clone of parsimonhi/animCJK")
+    ap.add_argument("--mmah", required=True, type=Path, help="graphics.txt of skishore/makemeahanzi")
     a = ap.parse_args()
 
     with open(a.tbcl / "expanded" / "tbcl-chars.csv", encoding="utf-8") as f:
@@ -307,6 +319,24 @@ def main():
                 break
         x["sound_alikes"] = alikes
 
+    # Stroke data for the handwriting mode: the Taiwan stroke order first, the mainland order for the rest.
+    graphics: dict[str, dict[str, dict]] = {"tw": {}, "cn": {}}
+    for key, path in (("tw", a.animcjk / "graphicsZhHant.txt"), ("cn", a.mmah)):
+        for line in path.read_text(encoding="utf-8").splitlines():
+            g = json.loads(line)
+            graphics[key][g["character"]] = g
+    HANZI.mkdir(exist_ok=True)
+    for x in out:
+        source = next((k for k in ("tw", "cn") if x["char"] in graphics[k]), None)
+        x["strokes"] = len(graphics[source][x["char"]]["medians"]) if source else 0
+        x["stroke_order"] = source
+        if source:
+            g = graphics[source][x["char"]]
+            (HANZI / f"{ord(x['char']):x}.json").write_text(
+                json.dumps({"s": g["strokes"], "m": g["medians"]}, separators=(",", ":")) + "\n", encoding="utf-8"
+            )
+    shutil.copy(a.animcjk / "licenses" / "APL" / "english" / "ARPHICPL.TXT", HANZI / "ARPHICPL.TXT")
+
     data = {
         "about": (
             "The 3,100 characters of the Taiwan Benchmarks for the Chinese Language (TBCL), which the TOCFL uses for its"
@@ -321,9 +351,10 @@ def main():
     no_word = sum(1 for x in out if not x["word"])
     nothing = [x["char"] for x in out if not x["english"] and not x["word"]]
     few = sum(1 for x in out if len(x["sound_alikes"]) < 3)
+    order = {k: sum(1 for x in out if x["stroke_order"] == k) for k in ("tw", "cn", None)}
     print(
         f"{len(out)} characters {counts}; no meaning: {no_meaning}; no word: {no_word};"
-        f" neither: {''.join(nothing) or 'none'}; under 3 sound-alikes: {few}"
+        f" neither: {''.join(nothing) or 'none'}; under 3 sound-alikes: {few}; stroke order: {order}"
     )
 
 
